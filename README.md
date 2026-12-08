@@ -16,6 +16,7 @@ tests/
   fixtures/mockup-trades.js  The mockup data: 33 + 3 Forex, 13 + 2 Stock trades (November 2026)
   *.test.js              The test suites (see below)
 package.json             npm test
+TRADING_JOURNAL_SPEC.md  The technical spec, with build notes on top
 DEPLOYMENT.md            Step-by-step setup: Sheet, Apps Script, setupJournal(), Config, web app, clasp
 .clasp.json.example      Template for clasp (optional)
 ```
@@ -63,6 +64,9 @@ With clasp: copy `.clasp.json.example` to `.clasp.json`, put in your script ID, 
 
 ## Decisions that differ from or add to the spec
 
+The spec is in [`TRADING_JOURNAL_SPEC.md`](TRADING_JOURNAL_SPEC.md). The owner approved "private images" and
+"month heatmap" on 2026-12-08.
+
 - **Images are private.** The spec shares each Drive file by link. This build never calls `setSharing()`.
   The app reads the pixels with `getImageData(fileId)` and shows a data URL. `Image_URL` keeps the Drive view
   link (`https://drive.google.com/file/d/{id}/view`), which only you can open.
@@ -77,6 +81,10 @@ With clasp: copy `.clasp.json.example` to `.clasp.json`, put in your script ID, 
 - **The tab is the source of truth for the category.** UPDATE with a new `Market_Category` moves the row.
 - **H4** is built from 60-minute Yahoo candles (Yahoo has no 4-hour interval). **XAUUSD → GC=F** (gold futures).
 - **Formula guard:** text that starts with `= + - @` gets an apostrophe, so Sheets stores it as text.
+- **Heatmap is a month grid** (Mon–Sun columns, all days of the selected month), as in the approved mockup.
+- **Images are resized in the browser** before upload: max width 1280 px, PNG first, then JPEG quality 0.85.
+- **Errors show a toast.** Each public `Code.gs` function has try/catch and returns `{ ok: false, error }`;
+  each UI handler in `App.html` runs through `guard()`. Red toast = error, green toast = saved.
 
 ## Known limits
 
