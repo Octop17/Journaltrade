@@ -370,6 +370,8 @@ var TJAnalytics = (function () {
   var SHEETS = { FOREX: 'Logs_Forex', STOCK: 'Logs_Stock' };
   var CHART_TFS = ['M15', 'H1', 'H4', 'D1'];
   var MAX_IMAGE_CHARS = 2600000;            // about 1.9 MB of image data after base64
+  var MAX_IMAGE_WIDTH = 1280;               // px, client-side resize before upload
+  var IMAGE_QUALITY = 0.85;                 // JPEG quality (PNG is lossless)
   var MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
   var MAX_CACHED_IMAGES = 30;
   var FIELD_INPUTS = {
@@ -538,12 +540,46 @@ var TJAnalytics = (function () {
   }
 
   var toastTimer = null;
-  function toast(message) {
-    var el = byId('toast');
-    el.textContent = '';
-    window.clearTimeout(toastTimer);
-    window.setTimeout(function () { el.textContent = message; }, 30);
-    toastTimer = window.setTimeout(function () { el.textContent = ''; }, 5000);
+  /**
+   * Shows a short message at the bottom of the screen.
+   * kind: 'success' (green edge), 'error' (red edge, stays 8 s) or 'info' (default).
+   */
+  function toast(message, kind) {
+    try {
+      var el = byId('toast');
+      if (!el) return;
+      kind = kind || 'info';
+      el.textContent = '';
+      el.classList.remove('is-success', 'is-error');
+      if (kind === 'success') el.classList.add('is-success');
+      if (kind === 'error') el.classList.add('is-error');
+      el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+      window.clearTimeout(toastTimer);
+      window.setTimeout(function () { el.textContent = message; }, 30);
+      toastTimer = window.setTimeout(function () { el.textContent = ''; }, kind === 'error' ? 8000 : 5000);
+    } catch (err) {
+      // The toast is the last place to show an error. Write it to the console only.
+      if (window.console) console.error('Toast failed:', err, message);
+    }
+  }
+  function toastError(prefix, err) {
+    var text = err && err.message ? err.message : String(err || 'Unknown error.');
+    toast(prefix ? prefix + ': ' + text : text, 'error');
+  }
+
+  /**
+   * Wraps an event handler in try/catch. A thrown error becomes a red toast,
+   * so one broken handler never stops the rest of the app.
+   */
+  function guard(label, fn) {
+    return function () {
+      try {
+        return fn.apply(this, arguments);
+      } catch (err) {
+        if (window.console) console.error(label, err);
+        toastError(label, err);
+      }
+    };
   }
   function banner(message, isError) {
     var el = byId('banner');
@@ -566,7 +602,10 @@ var TJAnalytics = (function () {
   function reload() {
     return Api.read()
       .then(function (data) { applyData(data); banner(''); })
-      .catch(function (err) { banner('Could not load trades: ' + err.message, true); });
+      .catch(function (err) {
+        banner('Could not load trades: ' + err.message, true);
+        toastError('Could not load trades', err);
+      });
   }
 
   function fillList(id, values) {
@@ -1130,11 +1169,14 @@ var TJAnalytics = (function () {
       closeDialog(byId('trade-dialog'));
       toast(editing
         ? 'Trade saved' + (result.moved ? ' and moved to ' + SHEETS[saved.Market_Category] : '') + '.'
-        : 'Trade added to ' + SHEETS[saved.Market_Category] + '.');
+        : 'Trade added to ' + SHEETS[saved.Market_Category] + '.', 'success');
       return reload();
     }, function (err) {
       setTdStatus('');
       showFormErrors([{ field: err.field || null, message: err.message || String(err) }]);
+      toastError('The trade was not saved', err);
+    }).catch(function (err) {
+      toastError('Save failed', err);
     }).then(function () {
       form.saving = false;
       btn.disabled = false;
@@ -1172,12 +1214,15 @@ var TJAnalytics = (function () {
       setTdStatus('Deleting the trade…');
       Api.remove(t.Trade_ID).then(function () {
         closeDialog(byId('trade-dialog'));
-        toast('Trade deleted.');
+        toast('Trade deleted.', 'success');
         return reload();
       }).catch(function (err) {
         setTdStatus('');
         showFormErrors([{ field: null, message: err.message }]);
+        toastError('The trade was not deleted', err);
       });
+    }).catch(function (err) {
+      toastError('Delete failed', err);
     });
   }
 
@@ -1255,12 +1300,16 @@ var TJAnalytics = (function () {
     renderImageBox();
   }
 
-  /** Resizes to 1600 x 1200 or less. PNG first for sharp chart lines; JPEG if the PNG is too large. */
+  /**
+   * Client-side optimization before upload (file upload and chart snapshot).
+   * Resizes to a maximum width of MAX_IMAGE_WIDTH (1280 px) and keeps the aspect ratio.
+   * PNG first for sharp chart lines; JPEG at quality 0.85 if the PNG is too large.
+   */
   function encodeImage(source, preferPng) {
     var w = source.naturalWidth || source.width;
     var ht = source.naturalHeight || source.height;
     if (!w || !ht) throw new Error('The image has no size.');
-    var scale = Math.min(1, 1600 / w, 1200 / ht);
+    var scale = Math.min(1, MAX_IMAGE_WIDTH / w);
     var canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(ht * scale));
@@ -1269,9 +1318,8 @@ var TJAnalytics = (function () {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     var url = preferPng ? canvas.toDataURL('image/png') : '';
-    if (!url || url.length > MAX_IMAGE_CHARS) url = canvas.toDataURL('image/jpeg', 0.85);
-    if (url.length > MAX_IMAGE_CHARS) url = canvas.toDataURL('image/jpeg', 0.7);
-    if (url.length > MAX_IMAGE_CHARS) throw new Error('The image is still too large after compression.');
+    if (!url || url.length > MAX_IMAGE_CHARS) url = canvas.toDataURL('image/jpeg', IMAGE_QUALITY);
+    if (url.length > MAX_IMAGE_CHARS) throw new Error('The image is still too large after compression. Crop it, then try again.');
     return url;
   }
 
@@ -1303,6 +1351,7 @@ var TJAnalytics = (function () {
       setTdStatus('Image ready. Save the trade to upload it.');
     }).catch(function (err) {
       setTdStatus('The image could not load: ' + err.message);
+      toastError('The image could not load', err);
     });
   }
 
@@ -1430,6 +1479,7 @@ var TJAnalytics = (function () {
       showFallback(err.code === 'RATE_LIMITED' ? 'Market data is rate limited.' : 'No chart data for ' + ticker + '.',
         (err.message || 'The market data request failed.') + ' Add the setup image by upload or URL.');
       setText('chart-symbol', ticker + ' · ' + tf + ' · not available');
+      toast('No chart for ' + ticker + '. Use Upload file or Paste image URL.', 'info');
     });
   }
 
@@ -1466,6 +1516,7 @@ var TJAnalytics = (function () {
       setTdStatus('Snapshot captured. Save the trade to upload it.');
     } catch (err) {
       setTdStatus('The snapshot failed: ' + err.message);
+      toastError('The snapshot failed', err);
     }
   }
 
@@ -1563,6 +1614,7 @@ var TJAnalytics = (function () {
       }).catch(function (err) {
         if (token !== lb.token) return;
         msg.textContent = 'The image did not load. ' + err.message;
+        toastError('The image did not load', err);
       });
     } else if (t.Image_URL) {
       msg.textContent = 'Loading image…';
@@ -1635,7 +1687,7 @@ var TJAnalytics = (function () {
     if (!el || el.disabled) return;
     if (el.hasAttribute('data-action')) {
       var fn = ACTIONS[el.getAttribute('data-action')];
-      if (fn) { e.preventDefault(); fn(el); }
+      if (fn) { e.preventDefault(); guard('Action "' + el.getAttribute('data-action') + '" failed', fn)(el); }
       return;
     }
     if (el.hasAttribute('data-nav')) { navigate(el.getAttribute('data-nav')); return; }
@@ -1650,36 +1702,44 @@ var TJAnalytics = (function () {
   }
 
   function bindEvents() {
-    document.addEventListener('click', onClick);
+    // Every handler goes through guard(): a thrown error shows a red toast.
+    document.addEventListener('click', guard('Click failed', onClick));
     var formEl = byId('trade-form');
-    formEl.addEventListener('submit', function (e) { e.preventDefault(); save(); });
-    formEl.addEventListener('input', function (e) {
+    formEl.addEventListener('submit', guard('Save failed', function (e) { e.preventDefault(); save(); }));
+    formEl.addEventListener('input', guard('Form update failed', function (e) {
       var id = e.target && e.target.id;
       if (id === 'image-url' || id === 'image-file') return;
       if (e.target.hasAttribute && e.target.hasAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid');
       recalc();
-    });
-    byId('f-ticker').addEventListener('change', function () {
+    }));
+    byId('f-ticker').addEventListener('change', guard('Chart load failed', function () {
       this.value = this.value.trim().toUpperCase();
       if (this.value) loadChart();
-    });
-    byId('f-tf').addEventListener('change', function () {
+    }));
+    byId('f-tf').addEventListener('change', guard('Timeframe change failed', function () {
       if (CHART_TFS.indexOf(this.value) !== -1 && this.value !== form.chartTf) setChartTf(this.value);
-    });
-    byId('image-file').addEventListener('change', onFileChosen);
-    byId('image-url').addEventListener('keydown', function (e) {
+    }));
+    byId('image-file').addEventListener('change', guard('Image upload failed', onFileChosen));
+    byId('image-url').addEventListener('keydown', guard('Image link failed', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); useImageUrl(); }
-    });
-    byId('img-new-el').addEventListener('error', function () {
+    }));
+    byId('img-new-el').addEventListener('error', guard('Image preview failed', function () {
       if (form.image && form.image.url) setText('img-new-cap', 'New link · no preview (saved as a link)');
-    });
-    byId('fj-search').addEventListener('input', function () {
+    }));
+    byId('fj-search').addEventListener('input', guard('Search failed', function () {
       state.search = this.value;
       renderJournal();
-    });
-    byId('lightbox').addEventListener('keydown', function (e) {
+    }));
+    byId('lightbox').addEventListener('keydown', guard('Lightbox failed', function (e) {
       if (e.key === 'ArrowLeft') { e.preventDefault(); stepLightbox(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); stepLightbox(1); }
+    }));
+    // Last safety net for errors outside the handlers above (for example in a promise without .catch).
+    window.addEventListener('error', function (e) {
+      toastError('Unexpected error', e.error || e.message);
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      toastError('Unexpected error', e.reason);
     });
     onDialogClosed(byId('trade-dialog'), function () {
       destroyChart();
@@ -1694,10 +1754,15 @@ var TJAnalytics = (function () {
   }
 
   function init() {
-    bindEvents();
-    renderAll();
-    banner('Loading trades…');
-    reload();
+    try {
+      bindEvents();
+      renderAll();
+      banner('Loading trades…');
+      reload();
+    } catch (err) {
+      banner('The app could not start: ' + (err && err.message ? err.message : err), true);
+      toastError('The app could not start', err);
+    }
   }
 
   init();
