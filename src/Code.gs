@@ -97,18 +97,40 @@ var CRYPTO_BASES = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'DOGE', 'LTC'];
 
 /* ============================== Web app entry points ============================== */
 
+/*
+ * Error handling: each public entry point (doGet, doPost, api, getImageData, fetchMarketOHLC,
+ * setupJournal, include) has its own try/catch. Private helpers (names that end with "_") throw
+ * tjError_() and do not catch. The entry point catches the error and returns
+ * { ok: false, error: { code, message, field } }. The browser shows that message in a toast.
+ */
+
 function doGet(e) {
-  return HtmlService.createTemplateFromFile('Index')
-    .evaluate()
-    .setTitle('Trade Journal')
-    // Apps Script ignores a viewport <meta> tag in the HTML file. It must come from here.
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  try {
+    return HtmlService.createTemplateFromFile('Index')
+      .evaluate()
+      .setTitle('Trade Journal')
+      // Apps Script ignores a viewport <meta> tag in the HTML file. It must come from here.
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  } catch (err) {
+    Logger.log('Trade Journal doGet error: ' + (err && err.stack ? err.stack : err));
+    var safe = String(err && err.message ? err.message : err).replace(/[<>&"]/g, '');
+    return HtmlService.createHtmlOutput(
+      '<p style="font-family:sans-serif">The Trade Journal could not open: ' + safe +
+      '. Make sure the files Index, Styles and App exist, then open the web app again.</p>'
+    ).setTitle('Trade Journal: error');
+  }
 }
 
 /** Used by Index.html: <?!= include('Styles'); ?> */
 function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+  try {
+    return HtmlService.createHtmlOutputFromFile(filename).getContent();
+  } catch (err) {
+    Logger.log('Trade Journal include error (' + filename + '): ' + err);
+    // An HTML comment keeps the page alive; doGet still serves the other files.
+    return '<!-- include("' + String(filename).replace(/[^A-Za-z0-9_]/g, '') + '") failed: the file is missing. -->';
+  }
 }
 
 function doPost(e) {
@@ -119,12 +141,21 @@ function doPost(e) {
   } catch (err) {
     return jsonOutput_(fail_('BAD_JSON', 'The request body is not valid JSON.'));
   }
-  return jsonOutput_(handleRequest_(payload));
+  try {
+    return jsonOutput_(handleRequest_(payload));
+  } catch (err) {
+    return jsonOutput_(errorResult_(err));
+  }
 }
 
 /** Client entry point: google.script.run.api({ action: 'READ' }) */
 function api(payload) {
-  return handleRequest_(payload);
+  try {
+    return handleRequest_(payload);
+  } catch (err) {
+    // handleRequest_ catches its own errors. This is a second guard so the client always gets JSON.
+    return errorResult_(err);
+  }
 }
 
 
@@ -136,20 +167,27 @@ function api(payload) {
  * a standalone script creates a new spreadsheet and keeps its ID in Script Properties.
  */
 function setupJournal() {
-  var ss = getSpreadsheetOrNull_();
-  if (!ss) {
-    ss = SpreadsheetApp.create('Trading Journal');
-    PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
-    var first = ss.getSheets()[0];
-    if (first && !ss.getSheetByName(SHEET_NAMES.FOREX)) first.setName(SHEET_NAMES.FOREX);
+  try {
+    var ss = getSpreadsheetOrNull_();
+    if (!ss) {
+      ss = SpreadsheetApp.create('Trading Journal');
+      PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
+      var first = ss.getSheets()[0];
+      if (first && !ss.getSheetByName(SHEET_NAMES.FOREX)) first.setName(SHEET_NAMES.FOREX);
+    }
+    ensureLogSheet_(ss, SHEET_NAMES.FOREX);
+    ensureLogSheet_(ss, SHEET_NAMES.STOCK);
+    ensureConfigSheet_(ss);
+    var folder = getSnapshotFolder_(ss);
+    var result = { spreadsheetId: ss.getId(), spreadsheetUrl: ss.getUrl(), folderId: folder.getId() };
+    Logger.log('Trade Journal is ready: ' + JSON.stringify(result));
+    return result;
+  } catch (err) {
+    // Run from the editor: write a clear log line, then throw again so the editor shows a red error.
+    Logger.log('setupJournal failed: ' + (err && err.stack ? err.stack : err));
+    throw new Error('setupJournal failed: ' + (err && err.message ? err.message : err) +
+      '. Check that you accepted the permissions, then run setupJournal again.');
   }
-  ensureLogSheet_(ss, SHEET_NAMES.FOREX);
-  ensureLogSheet_(ss, SHEET_NAMES.STOCK);
-  ensureConfigSheet_(ss);
-  var folder = getSnapshotFolder_(ss);
-  var result = { spreadsheetId: ss.getId(), spreadsheetUrl: ss.getUrl(), folderId: folder.getId() };
-  Logger.log('Trade Journal is ready: ' + JSON.stringify(result));
-  return result;
 }
 
 

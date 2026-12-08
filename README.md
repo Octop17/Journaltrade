@@ -16,6 +16,7 @@ tests/
   fixtures/mockup-trades.js  The mockup data: 33 + 3 Forex, 13 + 2 Stock trades (November 2026)
   *.test.js              The test suites (see below)
 package.json             npm test
+DEPLOYMENT.md            Step-by-step setup: Sheet, Apps Script, setupJournal(), Config, web app, clasp
 .clasp.json.example      Template for clasp (optional)
 ```
 
@@ -50,7 +51,7 @@ Expected dashboard numbers (from the mockup):
 | Expectancy | +0.48R | +0.77R |
 | Best day | Mon, Nov 23 (+$440) | Mon, Nov 9 (+Rp 1.750.000) |
 
-## Deploy (later)
+## Deploy (short version; full steps in DEPLOYMENT.md)
 
 1. Make a new Google Sheet. Open **Extensions → Apps Script**.
 2. Make the files `Code.gs`, `Index.html`, `Styles.html`, `App.html` and paste the contents from `src/`.
