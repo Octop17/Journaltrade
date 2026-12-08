@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <title>Trade Journal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Styles'); ?>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<div class="app">
+  <!-- Desktop sidebar (hidden on phones; the bottom navigation replaces it) -->
+  <div class="sidebar">
+    <div class="brand">
+      <span class="brand-mark"><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+      <span><span class="brand-name">Trade Journal</span><span class="brand-sub">FOREX · STOCK</span></span>
+    </div>
+
+    <button type="button" class="btn btn-primary btn-block" data-action="new-trade">
+      <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      New trade
+    </button>
+
+    <nav aria-label="Main navigation">
+      <ul class="side-nav">
+        <li><button type="button" class="nav-item" data-nav="dashboard" aria-current="page">
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          Dashboard</button></li>
+        <li><button type="button" class="nav-item" data-nav="journal">
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          Journal</button></li>
+        <li><button type="button" class="nav-item" data-nav="snapshots">
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+          Snapshots</button></li>
+        <li><button type="button" class="nav-item" data-nav="config">
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          Config</button></li>
+      </ul>
+    </nav>
+
+    <div class="status-card">
+      <div><span class="micro">Sheet</span><span class="mono small" id="status-sheet">—</span></div>
+      <div><span class="micro">Drive</span><span class="mono small wrap-any">Trading_Journal_Snapshots</span></div>
+      <div class="status-line"><span class="dot dot-green" aria-hidden="true"></span>Only myself · Google sign-in</div>
+    </div>
+  </div>
+
+  <main id="main" class="main" tabindex="-1">
+    <header class="page-head">
+      <div class="page-title">
+        <span class="micro" id="page-micro">DASHBOARD · FOREX · USD</span>
+        <div class="title-row">
+          <h1 id="page-title">Loading…</h1>
+          <span class="month-nav" id="month-nav">
+            <button type="button" class="icon-btn" data-action="prev-month" aria-label="Previous month">
+              <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="icon-btn" data-action="next-month" aria-label="Next month">
+              <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </span>
+        </div>
+      </div>
+      <div class="head-controls">
+        <div class="segmented" role="group" aria-label="Market category">
+          <button type="button" data-category="FOREX" aria-pressed="true">FOREX</button>
+          <button type="button" data-category="STOCK" aria-pressed="false">STOCK</button>
+        </div>
+        <button type="button" class="btn active-btn" id="active-btn" data-action="show-active" aria-pressed="false">
+          <span class="dot dot-amber" aria-hidden="true"></span>
+          <span class="hide-sm">Active positions</span><span class="show-sm">Active</span>
+          <span class="badge" id="active-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- Dashboard view -->
+    <div class="view" id="view-dashboard">
+      <section aria-label="Key figures for the month, realized trades only">
+        <dl class="kpi-grid" id="kpis"></dl>
+      </section>
+
+      <div class="board">
+        <section class="panel heatmap-panel" aria-labelledby="hm-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="hm-title">Realized heatmap</h2>
+              <p class="sub" id="hm-sub">By close date · Mon–Sun</p>
+            </div>
+            <div class="legend">
+              <span><span class="swatch sw-profit" aria-hidden="true"></span>PROFIT</span>
+              <span><span class="swatch sw-loss" aria-hidden="true"></span>LOSS</span>
+              <span><span class="swatch sw-flat" aria-hidden="true"></span>FLAT</span>
+              <span><span class="swatch sw-none" aria-hidden="true"></span>NO TRADES</span>
+              <span>TRADES
+                <span class="swatch sw-l1" aria-hidden="true"></span>1
+                <span class="swatch sw-l2" aria-hidden="true"></span>2–3
+                <span class="swatch sw-l3" aria-hidden="true"></span>4+
+              </span>
+            </div>
+          </div>
+          <div class="hm-weekdays" aria-hidden="true">
+            <span><span class="wd-long">MON</span><span class="wd-short">M</span></span>
+            <span><span class="wd-long">TUE</span><span class="wd-short">T</span></span>
+            <span><span class="wd-long">WED</span><span class="wd-short">W</span></span>
+            <span><span class="wd-long">THU</span><span class="wd-short">T</span></span>
+            <span><span class="wd-long">FRI</span><span class="wd-short">F</span></span>
+            <span><span class="wd-long">SAT</span><span class="wd-short">S</span></span>
+            <span><span class="wd-long">SUN</span><span class="wd-short">S</span></span>
+          </div>
+          <div class="hm-grid" id="hm-grid"></div>
+        </section>
+
+        <section class="panel journal-panel" aria-labelledby="jr-title">
+          <div class="panel-head">
+            <h2 id="jr-title">Journal</h2>
+            <button type="button" class="link-btn" data-nav="journal">Open full journal</button>
+          </div>
+          <div class="filter-row">
+            <span class="tag tag-filter" id="jr-filter">—</span>
+            <span class="mono small muted" id="jr-sum"></span>
+            <button type="button" class="btn btn-ghost push-right" id="jr-clear" data-action="clear-filter" hidden>
+              <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              Clear filter
+            </button>
+          </div>
+          <ul class="trade-list" id="jr-list"></ul>
+          <p class="mono small muted foot" id="jr-foot"></p>
+        </section>
+      </div>
+    </div>
+
+    <!-- Full journal view -->
+    <div class="view" id="view-journal" hidden>
+      <section class="panel" aria-labelledby="fj-title">
+        <div class="panel-head">
+          <h2 id="fj-title">Journal</h2>
+          <span class="tag tag-blue" id="fj-cat">FOREX</span>
+        </div>
+        <div class="journal-tools">
+          <div class="segmented seg-soft" role="group" aria-label="Status filter">
+            <button type="button" data-status="ALL" aria-pressed="false">All</button>
+            <button type="button" data-status="REALIZED" aria-pressed="true">Realized</button>
+            <button type="button" data-status="OPEN" aria-pressed="false">Active <span class="badge" id="fj-open-count">0</span></button>
+          </div>
+          <div class="search">
+            <label class="sr-only" for="fj-search">Search by ticker or setup tag</label>
+            <input type="search" id="fj-search" placeholder="Search ticker or setup" autocomplete="off">
+          </div>
+        </div>
+        <div class="filter-row" id="fj-day-row" hidden>
+          <span class="tag tag-filter" id="fj-day"></span>
+          <span class="mono small" id="fj-day-sum"></span>
+          <button type="button" class="btn btn-ghost push-right" data-action="clear-filter">
+            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            Clear day filter
+          </button>
+        </div>
+        <ul class="trade-list" id="fj-list"></ul>
+        <p class="mono small muted foot" id="fj-foot"></p>
+      </section>
+    </div>
+  </main>
+
+  <!-- Phone navigation -->
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <ul>
+      <li><button type="button" data-nav="dashboard" aria-current="page">
+        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        <span>Dashboard</span></button></li>
+      <li><button type="button" data-nav="journal">
+        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+        <span>Journal</span></button></li>
+      <li><button type="button" class="fab" data-action="new-trade" aria-label="New trade">
+        <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button></li>
+      <li><button type="button" data-nav="snapshots">
+        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+        <span>Snapshots</span></button></li>
+      <li><button type="button" data-nav="config">
+        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+        <span>Config</span></button></li>
+    </ul>
+  </nav>
+</div>
+
+<!-- ============ Trade entry / edit ============ -->
+<dialog class="dialog trade-dialog" id="trade-dialog" aria-labelledby="td-title">
+  <form id="trade-form" novalidate>
+    <header class="dialog-head">
+      <div class="dialog-title">
+        <span class="micro" id="td-micro">NEW TRADE</span>
+        <h2 id="td-title">New trade</h2>
+        <span class="mono small muted" id="td-meta"></span>
+      </div>
+      <button type="button" class="icon-btn" data-action="close-dialog" aria-label="Close">
+        <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </header>
+
+    <div class="dialog-body">
+      <div class="td-media">
+        <div class="toolbar">
+          <div class="toolbar-label">
+            <span class="micro">Chart · Yahoo Finance</span>
+            <span class="mono small" id="chart-symbol">No ticker yet</span>
+          </div>
+          <div class="segmented seg-sm" role="group" aria-label="Chart timeframe" id="chart-tf">
+            <button type="button" data-tf="M15" aria-pressed="false">M15</button>
+            <button type="button" data-tf="H1" aria-pressed="true">H1</button>
+            <button type="button" data-tf="H4" aria-pressed="false">H4</button>
+            <button type="button" data-tf="D1" aria-pressed="false">D1</button>
+          </div>
+          <button type="button" class="icon-btn" data-action="load-chart" aria-label="Load chart data">
+            <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart" id="chart" role="img" aria-label="Candlestick chart with entry, stop loss and take profit lines"></div>
+          <p class="chart-empty" id="chart-empty">Enter a ticker, then load the chart.</p>
+        </div>
+
+        <div class="notice notice-warn" id="chart-fallback" hidden>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>
+          <p><strong id="fallback-title">No chart data</strong> <span id="fallback-text"></span></p>
+        </div>
+
+        <div class="media-actions">
+          <button type="button" class="btn btn-primary" id="capture-btn" data-action="capture" disabled>
+            <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            Capture chart snapshot
+          </button>
+          <label class="btn btn-outline file-btn">
+            <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+            Upload file
+            <input type="file" class="sr-only" id="image-file" accept="image/png,image/jpeg,image/webp,image/gif">
+          </label>
+          <button type="button" class="btn btn-outline" data-action="toggle-url">
+            <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            Paste image URL
+          </button>
+        </div>
+
+        <div class="url-row" id="url-row" hidden>
+          <label for="image-url">Image URL (https)</label>
+          <div class="input-group">
+            <input type="url" id="image-url" placeholder="https://…" inputmode="url" autocomplete="off">
+            <button type="button" class="btn btn-outline" data-action="use-url">Use URL</button>
+          </div>
+        </div>
+
+        <div class="image-box">
+          <div class="image-head">
+            <span class="micro">Setup image</span>
+            <span class="mono small muted">Drive · Trading_Journal_Snapshots · private</span>
+          </div>
+          <div class="image-row">
+            <figure class="thumb" id="img-current" hidden>
+              <div class="thumb-frame"><img id="img-current-el" alt=""></div>
+              <figcaption id="img-current-cap">Current</figcaption>
+            </figure>
+            <span class="muted" id="img-arrow" aria-hidden="true" hidden>→</span>
+            <figure class="thumb thumb-new" id="img-new" hidden>
+              <div class="thumb-frame"><img id="img-new-el" alt="New image, not saved yet"></div>
+              <figcaption id="img-new-cap">New · not saved</figcaption>
+            </figure>
+            <p class="muted small" id="img-empty">No image yet. Capture the chart, upload a file or paste a URL.</p>
+            <div class="notice notice-warn" id="img-replace-note" hidden>
+              <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>
+              <p><strong>Image replacement.</strong> <span id="img-replace-text"></span></p>
+            </div>
+            <button type="button" class="btn btn-ghost" id="remove-image-btn" data-action="remove-image" hidden>Remove image</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="td-form">
+        <div class="error-summary" id="form-errors" role="alert" tabindex="-1" hidden></div>
+
+        <h3 class="form-section">POSITION</h3>
+        <div class="grid-2">
+          <fieldset class="field">
+            <legend>Category</legend>
+            <div class="segmented seg-fill" role="group" aria-label="Category" id="f-category" data-field="Market_Category">
+              <button type="button" data-value="FOREX" aria-pressed="true">FOREX</button>
+              <button type="button" data-value="STOCK" aria-pressed="false">STOCK</button>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>Status</legend>
+            <div class="segmented seg-fill" role="group" aria-label="Status" id="f-status" data-field="Status">
+              <button type="button" data-value="OPEN" aria-pressed="true">OPEN</button>
+              <button type="button" data-value="REALIZED" aria-pressed="false">REALIZED</button>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="f-ticker">Ticker</label>
+            <input id="f-ticker" autocomplete="off" autocapitalize="characters" spellcheck="false" list="ticker-list" placeholder="EURUSD, BBCA.JK, NVDA">
+            <datalist id="ticker-list"></datalist>
+          </div>
+          <fieldset class="field">
+            <legend>Direction</legend>
+            <div class="segmented seg-fill seg-soft" role="group" aria-label="Direction" id="f-direction" data-field="Direction">
+              <button type="button" data-value="LONG" aria-pressed="true"><span aria-hidden="true">▲</span> LONG</button>
+              <button type="button" data-value="SHORT" aria-pressed="false"><span aria-hidden="true">▼</span> SHORT</button>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="f-tf">Trade timeframe</label>
+            <select id="f-tf">
+              <option value="M1">M1</option>
+              <option value="M5">M5</option>
+              <option value="M15">M15</option>
+              <option value="M30">M30</option>
+              <option value="H1" selected>H1</option>
+              <option value="H4">H4</option>
+              <option value="D1">D1</option>
+              <option value="W1">W1</option>
+              <option value="MN">MN</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-setup">Setup tag</label>
+            <input id="f-setup" maxlength="60" list="setup-list" autocomplete="off" placeholder="Breakout, SMC OB, Pullback">
+            <datalist id="setup-list"></datalist>
+          </div>
+          <div class="field">
+            <label for="f-risk">Risk %</label>
+            <input id="f-risk" inputmode="decimal" autocomplete="off">
+          </div>
+        </div>
+
+        <h3 class="form-section">PRICES</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label for="f-entry"><span class="key-dot" style="background:#3b82f6" aria-hidden="true"></span>Entry price</label>
+            <input id="f-entry" inputmode="decimal" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="f-sl"><span class="key-dot" style="background:#ef4444" aria-hidden="true"></span>Stop loss</label>
+            <input id="f-sl" inputmode="decimal" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="f-tp"><span class="key-dot" style="background:#10b981" aria-hidden="true"></span>Take profit (optional)</label>
+            <input id="f-tp" inputmode="decimal" autocomplete="off">
+          </div>
+          <div class="field" data-when="REALIZED">
+            <label for="f-exit"><span class="key-dot" style="background:#f5a524" aria-hidden="true"></span>Exit price</label>
+            <input id="f-exit" inputmode="decimal" autocomplete="off">
+          </div>
+        </div>
+        <p class="field-hint" id="rr-hint"></p>
+
+        <h3 class="form-section">TIME</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label for="f-open">Open date</label>
+            <input id="f-open" type="datetime-local">
+          </div>
+          <div class="field" data-when="REALIZED">
+            <label for="f-close">Close date</label>
+            <input id="f-close" type="datetime-local" aria-describedby="f-close-help">
+            <span class="field-hint" id="f-close-help">Sets the heatmap day</span>
+          </div>
+        </div>
+
+        <div data-when="REALIZED">
+          <h3 class="form-section">RESULT · AUTO-CALCULATED</h3>
+          <div class="grid-2" style="margin-top:16px">
+            <div class="field">
+              <label for="f-pnl">PnL nominal (<span id="f-ccy">USD</span>)</label>
+              <output class="output" id="f-pnl" for="f-entry f-sl f-exit f-risk">—</output>
+            </div>
+            <div class="field">
+              <label for="f-r">PnL R-multiple</label>
+              <output class="output" id="f-r" for="f-entry f-sl f-exit" aria-describedby="f-move">—</output>
+              <span class="field-hint" id="f-move"></span>
+            </div>
+          </div>
+        </div>
+        <p class="notice-plain" data-when="OPEN">Exit price, PnL and R-multiple open when the status is REALIZED. OPEN trades stay out of the PnL totals.</p>
+
+        <div class="field">
+          <label for="f-notes">Notes · thesis and review</label>
+          <textarea id="f-notes" rows="5" maxlength="5000"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <footer class="dialog-foot">
+      <button type="button" class="btn btn-danger" id="delete-btn" data-action="delete-trade" hidden>
+        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        Delete trade
+      </button>
+      <span class="small muted" id="delete-note" hidden>Delete also moves the Drive image to trash.</span>
+      <p class="td-status" id="td-status" role="status" aria-live="polite"></p>
+      <div class="foot-actions push-right">
+        <button type="button" class="btn btn-outline" data-action="close-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="save-btn">Save trade</button>
+      </div>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ Lightbox / trade detail ============ -->
+<dialog class="lightbox" id="lightbox" aria-labelledby="lb-title">
+  <header class="lb-head">
+    <div>
+      <div class="title-row">
+        <h2 id="lb-title">—</h2>
+        <span class="tag" id="lb-dir"></span>
+        <span class="tag" id="lb-setup"></span>
+        <span class="tag" id="lb-r"></span>
+      </div>
+      <span class="mono small muted" id="lb-sub"></span>
+    </div>
+    <div class="lb-actions">
+      <button type="button" class="icon-btn" data-action="lb-zoom" aria-label="Zoom image to full size">
+        <svg aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
+      </button>
+      <a class="btn btn-outline" id="lb-drive" href="#" target="_blank" rel="noopener">
+        <svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+        <span id="lb-drive-text">Open in Drive</span>
+      </a>
+      <button type="button" class="icon-btn" data-action="lb-edit" aria-label="Edit this trade">
+        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      </button>
+      <button type="button" class="icon-btn" data-action="close-lightbox" aria-label="Close trade detail">
+        <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="lb-stage">
+    <button type="button" class="icon-btn" id="lb-prev" data-action="lb-prev" aria-label="Previous trade">
+      <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <div class="lb-frame" id="lb-frame">
+      <img id="lb-img" alt="" hidden>
+      <p class="lb-msg" id="lb-msg" role="status">Loading image…</p>
+    </div>
+    <button type="button" class="icon-btn" id="lb-next" data-action="lb-next" aria-label="Next trade">
+      <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  </div>
+  <footer class="lb-foot">
+    <dl class="lb-data" id="lb-data"></dl>
+    <p class="lb-notes" id="lb-notes"></p>
+  </footer>
+</dialog>
+
+<!-- ============ Confirm ============ -->
+<dialog class="dialog confirm-dialog" id="confirm-dialog" aria-labelledby="cf-title" aria-describedby="cf-text">
+  <div class="confirm-body">
+    <h2 id="cf-title">Are you sure?</h2>
+    <p id="cf-text"></p>
+    <div class="foot-actions">
+      <button type="button" class="btn btn-outline" id="cf-cancel" data-action="cf-cancel">Cancel</button>
+      <button type="button" class="btn btn-danger-solid" id="cf-ok" data-action="cf-ok">OK</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ Config ============ -->
+<dialog class="dialog config-dialog" id="config-dialog" aria-labelledby="cg-title">
+  <header class="dialog-head">
+    <div class="dialog-title"><h2 id="cg-title">Config</h2></div>
+    <button type="button" class="icon-btn" data-action="close-config" aria-label="Close config">
+      <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </header>
+  <dl class="config-list" id="config-list"></dl>
+  <p class="config-note">To change a value, edit the Config tab of the spreadsheet, then reload this page.</p>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<!-- TradingView Lightweight Charts v5 (standalone build: window.LightweightCharts) -->
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<?!= include('App'); ?>
+</body>
+</html>
